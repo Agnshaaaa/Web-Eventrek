@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Tiket Saya - EventRek</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+</head>
+<body>
+
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3 id="sidebarName">User</h3>
+            <p id="sidebarEmail">...</p>
+        </div>
+        <div class="sidebar-menu">
+            <a href="index.html" class="menu-item">🏠 Dashboard</a>
+            <a href="profile.html" class="menu-item">👤 Profil Saya</a>
+            <a href="myevent.html" class="menu-item active">🎫 Tiket Saya</a>
+            <a href="#" onclick="logout()" class="menu-item danger">🚪 Keluar</a>
+        </div>
+    </div>
+
+    <div class="app-header" style="padding-bottom: 30px;">
+        <div class="header-top">
+            <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+            <div style="font-weight:bold; font-size:1.2rem;">Tiket Saya</div>
+            <div style="width:30px"></div>
+        </div>
+    </div>
+
+    <div class="main-container" style="margin-top: 20px;">
+        <div id="ticketList" class="grid-container"></div>
+    </div>
+
+    <script>
+        const API = '../backend/api.php';
+        const user = JSON.parse(localStorage.getItem('user'));
+        if(!user) window.location='login.html';
+
+        document.getElementById('sidebarName').innerText = user.name;
+        document.getElementById('sidebarEmail').innerText = user.email;
+
+        function toggleSidebar() {
+            const sb = document.querySelector('.sidebar');
+            sb.classList.toggle('active');
+            document.querySelector('.sidebar-overlay').style.display = sb.classList.contains('active') ? 'block' : 'none';
+        }
+        function logout() { localStorage.clear(); window.location='login.html'; }
+
+        async function loadTickets() {
+            const box = document.getElementById('ticketList');
+            box.innerHTML = '<p>Memuat...</p>';
+            
+            const res = await fetch(`${API}?action=my_events&user_id=${user.id}`);
+            const data = await res.json();
+            box.innerHTML = '';
+
+            if(data.length === 0) { box.innerHTML = '<p>Belum ada tiket.</p>'; return; }
+
+            data.forEach(t => {
+                const date = new Date(t.date).toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
+                
+                const div = document.createElement('div');
+                div.className = 'event-card';
+                div.innerHTML = `
+                    <div class="card-banner ticket-style">
+                        <div class="card-title">${t.name}</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="card-detail">📅 ${date}</div>
+                        <div class="card-detail">📍 ${t.location}</div>
+                        <div style="text-align:center; margin-top:20px; padding-top:10px; border-top:1px dashed #ccc;">
+                            <svg id="code-${t.reg_id}"></svg>
+                            <div style="font-size:0.8rem; letter-spacing:3px; margin-top:5px; color:#555;">${t.code}</div>
+                        </div>
+                    </div>
+                `;
+                box.appendChild(div);
+                
+                JsBarcode("#code-"+t.reg_id, t.code, { format: "CODE128", width: 1.5, height: 40, displayValue: false });
+            });
+        }
+        loadTickets();
+    </script>
+</body>
+</html>

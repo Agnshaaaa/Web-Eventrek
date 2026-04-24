@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - EventRek</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3 id="sidebarName">Guest</h3>
+            <p id="sidebarEmail" style="font-size:0.8rem; opacity:0.8;">...</p>
+        </div>
+        <div class="sidebar-menu">
+            <a href="index.html" class="menu-item active">🏠 Dashboard</a>
+            <a href="profile.html" class="menu-item">👤 Profil Saya</a>
+            <a href="myevent.html" class="menu-item">🎫 Tiket Saya</a>
+            <a href="#" onclick="logout()" class="menu-item danger">🚪 Keluar</a>
+        </div>
+    </div>
+
+    <div class="app-header">
+        <div class="header-top">
+            <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+            <div class="user-info">
+                <div class="user-greeting">Halo,</div>
+                <div class="user-name" id="userNameDisplay">User</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        
+        <div class="floating-search">
+            <div class="search-box">
+                <input id="searchInput" type="text" placeholder="Cari event seru...">
+                <button onclick="loadEvents()">Cari</button>
+            </div>
+        </div>
+
+        <div class="section-header">
+            <div class="section-title">💎 Event Premium</div>
+            <span class="badge">Berbayar</span>
+        </div>
+        <div id="paidList" class="grid-container"></div>
+
+        <div class="section-header" style="margin-top: 40px;">
+            <div class="section-title">🎉 Event Gratis</div>
+            <span class="badge" style="background:#e8f5e9; color:#2e7d32;">Free</span>
+        </div>
+        <div id="freeList" class="grid-container"></div>
+
+    </div>
+
+    <div id="regModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-top:0;" id="modalTitle">Daftar Event</h3>
+            <p style="font-size:0.85rem; color:#666; margin-bottom:15px;">Lengkapi data untuk melanjutkan.</p>
+            
+            <div class="form-group">
+                <label class="form-label">Nama</label>
+                <input id="regName" class="form-input" readonly style="background:#f9f9f9;">
+            </div>
+            <div class="form-group">
+                <label class="form-label">WhatsApp / HP</label>
+                <input id="regPhone" type="number" class="form-input" placeholder="08xxxxxxxx">
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button onclick="closeModal()" class="btn-cancel">Batal</button>
+                <button id="btnModalAction" onclick="processRegistration()" class="btn-primary">Daftar Sekarang</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        const API = '../backend/api.php';
+        const user = JSON.parse(localStorage.getItem('user'));
+        if(!user) window.location = 'login.html';
+
+        document.getElementById('sidebarName').innerText = user.name;
+        document.getElementById('sidebarEmail').innerText = user.email;
+        document.getElementById('userNameDisplay').innerText = user.name;
+        document.getElementById('regName').value = user.name;
+
+        let selectedEvent = null; // Menyimpan object event lengkap
+
+        function toggleSidebar() {
+            const sb = document.querySelector('.sidebar');
+            sb.classList.toggle('active');
+            document.querySelector('.sidebar-overlay').style.display = sb.classList.contains('active') ? 'block' : 'none';
+        }
+        function logout() { localStorage.clear(); window.location='login.html'; }
+        function showToast(msg, type='neutral') {
+            const d = document.createElement('div'); d.className = `toast ${type}`; d.innerText = msg;
+            document.getElementById('toast-container').appendChild(d);
+            setTimeout(()=>d.classList.add('show'),100); setTimeout(()=>{d.classList.remove('show'); setTimeout(()=>d.remove(),300)}, 3000);
+        }
+
+        async function loadEvents() {
+            const q = document.getElementById('searchInput').value;
+            const freeBox = document.getElementById('freeList');
+            const paidBox = document.getElementById('paidList');
+            
+            freeBox.innerHTML = '<p>Memuat...</p>'; paidBox.innerHTML = '<p>Memuat...</p>';
+
+            const res = await fetch(`${API}?action=list&q=${q}`);
+            const data = await res.json();
+            
+            freeBox.innerHTML = ''; paidBox.innerHTML = '';
+
+            if(data.length === 0) { 
+                freeBox.innerHTML = '<p>Tidak ada event.</p>'; 
+                paidBox.innerHTML = '-';
+                return; 
+            }
+
+            const fmtUang = (n) => 'Rp ' + new Intl.NumberFormat('id-ID').format(n);
+            const fmtDate = (d) => new Date(d).toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
+
+            data.forEach(ev => {
+                // Tentukan Target Container (Gratis / Bayar)
+                const isPaid = ev.price > 0;
+                const targetBox = isPaid ? paidBox : freeBox;
+                const priceText = isPaid ? fmtUang(ev.price) : "GRATIS";
+                const btnText   = isPaid ? "Beli Tiket" : "Daftar Gratis";
+                
+                // Simpan data event dalam attribute agar bisa diambil saat klik
+                // Kita encode JSON biar aman masuk attribute HTML
+                const evData = encodeURIComponent(JSON.stringify(ev));
+
+                const card = document.createElement('div');
+                card.className = 'event-card';
+                card.innerHTML = `
+                    <div class="card-banner" style="${!isPaid ? 'background:linear-gradient(135deg, #66bb6a, #43a047);' : ''}">
+                        <div class="card-title">${ev.name}</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="card-detail">📅 ${fmtDate(ev.date)}</div>
+                        <div class="card-detail">📍 ${ev.location}</div>
+                        <div class="card-price" style="${!isPaid ? 'color:#2e7d32' : ''}">${priceText}</div>
+                        <button class="btn-card" onclick="openRegister('${evData}')">${btnText}</button>
+                    </div>
+                `;
+                targetBox.appendChild(card);
+            });
+            
+            // Pesan kosong jika kategori tertentu tidak ada
+            if(paidBox.innerHTML === '') paidBox.innerHTML = '<p style="color:#999; font-style:italic;">Tidak ada event berbayar.</p>';
+            if(freeBox.innerHTML === '') freeBox.innerHTML = '<p style="color:#999; font-style:italic;">Tidak ada event gratis.</p>';
+        }
+
+        function openRegister(evDataEncoded) {
+            selectedEvent = JSON.parse(decodeURIComponent(evDataEncoded));
+            
+            document.getElementById('regModal').style.display = 'flex';
+            
+            // Ubah teks tombol berdasarkan jenis event
+            const btn = document.getElementById('btnModalAction');
+            if (selectedEvent.price > 0) {
+                btn.innerText = "Lanjut Pembayaran →";
+                btn.style.background = "#0d47a1";
+            } else {
+                btn.innerText = "Daftar Sekarang";
+                btn.style.background = "#2e7d32";
+            }
+        }
+        
+        function closeModal() { document.getElementById('regModal').style.display = 'none'; }
+
+        async function processRegistration() {
+            const phone = document.getElementById('regPhone').value;
+            if(!phone) return showToast("Nomor HP wajib diisi", "error");
+
+            closeModal();
+
+            if (selectedEvent.price > 0) {
+                // === ALUR BERBAYAR ===
+                // Simpan data sementara ke LocalStorage untuk diambil di halaman payment.html
+                const checkoutData = {
+                    event: selectedEvent,
+                    user: user,
+                    phone: phone
+                };
+                localStorage.setItem('checkout_data', JSON.stringify(checkoutData));
+                
+                // Redirect ke halaman pembayaran
+                window.location = 'payment.html';
+
+            } else {
+                // === ALUR GRATIS (Langsung API) ===
+                showToast("Mendaftar...", "neutral");
+                try {
+                    const res = await fetch(`${API}?action=register`, {
+                        method:'POST',
+                        headers:{'Content-Type':'application/json'},
+                        body: JSON.stringify({user_id: user.id, event_id: selectedEvent.id, phone})
+                    });
+                    const d = await res.json();
+                    if(d.status === 'ok') {
+                        showToast(d.message, "success");
+                        setTimeout(()=> window.location='myevent.html', 1500);
+                    }
+                    else showToast(d.message, "error");
+                } catch(e) { showToast("Gagal koneksi", "error"); }
+            }
+        }
+
+        loadEvents();
+    </script>
+</body>
+</html>

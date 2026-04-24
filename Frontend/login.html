@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Masuk - EventRek2</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="auth-page">
+
+    <div class="auth-card">
+        <div class="auth-content">
+            <div class="auth-header">
+                <h2>EventRek 2.0</h2>
+                <p>Silakan masuk untuk melanjutkan</p>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <input id="email" type="email" class="form-input" placeholder="contoh@email.com">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <input id="pass" type="password" class="form-input" placeholder="••••••••">
+            </div>
+
+            <button id="btnLogin" class="btn-primary">Masuk Sekarang</button>
+
+            <div class="auth-footer">
+                Belum punya akun? <a href="register.html">Daftar disini</a>
+            </div>
+            
+            <p id="errorMsg" style="color: red; font-size: 0.9rem; margin-top: 10px; display: none;"></p>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('btnLogin').onclick = async () => {
+            const btn = document.getElementById('btnLogin');
+            const errorMsg = document.getElementById('errorMsg');
+            
+            // Reset UI
+            errorMsg.style.display = 'none';
+            btn.innerText = "Memproses...";
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('pass').value;
+
+            try {
+                const res = await fetch('../backend/api.php?action=login', {
+                    method: 'POST', body: JSON.stringify({email, password})
+                });
+                const data = await res.json();
+
+                if (data.status === 'ok') {
+                    localStorage.setItem('user', JSON.stringify(data.user));
+                    // Efek transisi halus sebelum pindah
+                    btn.innerText = "Sukses!";
+                    btn.style.background = "#4caf50";
+                    setTimeout(() => {
+                        if(data.user.email.includes('admin')) window.location = 'admin.html';
+                        else window.location = 'index.html';
+                    }, 500);
+                } else {
+                    btn.innerText = "Masuk Sekarang";
+                    errorMsg.innerText = data.message || "Login Gagal";
+                    errorMsg.style.display = 'block';
+                }
+            } catch (e) {
+                btn.innerText = "Masuk Sekarang";
+                errorMsg.innerText = "Gagal terhubung ke server.";
+                errorMsg.style.display = 'block';
+            }
+        };
+    </script>
+</body>
+</html>

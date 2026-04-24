@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Profil - EventRek</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <h3 id="sidebarName">User</h3>
+            <p id="sidebarEmail">...</p>
+        </div>
+        <div class="sidebar-menu">
+            <a href="index.html" class="menu-item">🏠 Dashboard</a>
+            <a href="profile.html" class="menu-item active">👤 Profil Saya</a>
+            <a href="myevent.html" class="menu-item">🎫 Tiket Saya</a>
+            <a href="#" onclick="logout()" class="menu-item danger">🚪 Keluar</a>
+        </div>
+    </div>
+
+    <div class="app-header" style="padding-bottom: 30px;">
+        <div class="header-top">
+            <button class="menu-btn" onclick="toggleSidebar()">☰</button>
+            <div style="font-weight:bold; font-size:1.2rem;">Profil Saya</div>
+            <div style="width:30px"></div> </div>
+    </div>
+
+    <div class="main-container" style="margin-top: 20px;">
+        
+        <div class="event-card" style="text-align: center; padding: 40px; margin-bottom: 30px;">
+            <div style="width: 80px; height: 80px; background:#e3f2fd; color:#1976d2; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:2.5rem; margin-bottom:15px;">
+                👤
+            </div>
+            <h2 id="pName" style="margin:0;">Nama User</h2>
+            <p id="pEmail" style="color:#777;">email@user.com</p>
+        </div>
+
+        <div class="event-card">
+            <div style="padding: 15px; border-bottom: 1px solid #eee; font-weight:bold; color:#1976d2;">
+                ✉️ Kotak Saran & FAQ
+            </div>
+            <div class="card-body">
+                <div class="form-group">
+                    <label class="form-label">Subjek</label>
+                    <input id="faqSub" class="form-input" placeholder="Fitur apa yang kamu inginkan?">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Pesan</label>
+                    <textarea id="faqMsg" class="form-input" rows="4" style="width:100%; border:1px solid #ddd; border-radius:10px; padding:10px; outline:none;" placeholder="Tulis pesan..."></textarea>
+                </div>
+                <button class="btn-card" style="background:#1976d2; color:white;" onclick="kirimSaran()">Kirim Pesan</button>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        const user = JSON.parse(localStorage.getItem('user'));
+        if(!user) window.location='login.html';
+
+        document.getElementById('sidebarName').innerText = user.name;
+        document.getElementById('sidebarEmail').innerText = user.email;
+        document.getElementById('pName').innerText = user.name;
+        document.getElementById('pEmail').innerText = user.email;
+
+        function toggleSidebar() {
+            const sb = document.querySelector('.sidebar');
+            sb.classList.toggle('active');
+            document.querySelector('.sidebar-overlay').style.display = sb.classList.contains('active') ? 'block' : 'none';
+        }
+        function logout() { localStorage.clear(); window.location='login.html'; }
+
+        function showToast(msg) {
+            const div = document.createElement('div');
+            div.className = `toast success`;
+            div.innerText = msg;
+            document.getElementById('toast-container').appendChild(div);
+            setTimeout(()=>div.classList.add('show'),100);
+            setTimeout(()=>{div.classList.remove('show'); setTimeout(()=>div.remove(),300)}, 3000);
+        }
+
+        function kirimSaran() {
+            if(!document.getElementById('faqSub').value) return alert("Isi subjek dulu!");
+            showToast("Pesan terkirim! Terima kasih.");
+            document.getElementById('faqSub').value = '';
+            document.getElementById('faqMsg').value = '';
+        }
+    </script>
+</body>
+</html>

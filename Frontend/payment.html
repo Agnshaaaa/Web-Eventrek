@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pembayaran - EventRek</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+</head>
+<body style="padding-bottom: 100px;"> 
+    
+    <div class="app-header" style="padding-bottom: 20px;">
+        <div class="header-top">
+            <button class="menu-btn" onclick="history.back()">⬅ Kembali</button>
+            <div style="font-weight:bold; font-size:1.2rem;">Pembayaran</div>
+            <div style="width:50px"></div>
+        </div>
+    </div>
+
+    <div class="main-container" style="margin-top: 20px;">
+        
+        <h3 style="margin-bottom:10px;">Ringkasan Pesanan</h3>
+        <div class="pay-card">
+            <div style="font-size:0.9rem; color:#666;">Event</div>
+            <div style="font-weight:bold; font-size:1.1rem; margin-bottom:10px;" id="evtName">Loading...</div>
+            
+            <div style="font-size:0.9rem; color:#666;">Data Pemesan</div>
+            <div style="margin-bottom:5px;" id="uName">-</div>
+            <div style="font-size:0.9rem; color:#666;" id="uPhone">-</div>
+        </div>
+
+        <h3 style="margin-bottom:10px;">Pilih Metode Pembayaran</h3>
+        <div class="pay-card">
+            <div class="method-list">
+                <div class="method-item" onclick="selectMethod('qris', this)">
+                    <div class="method-icon">📱</div>
+                    <div class="method-info">
+                        <div class="method-name">QRIS</div>
+                        <div class="method-desc">Scan pakai GoPay, OVO, Dana, dll</div>
+                    </div>
+                </div>
+                <div class="method-item" onclick="selectMethod('bca', this)">
+                    <div class="method-icon">🏦</div>
+                    <div class="method-info">
+                        <div class="method-name">Virtual Account BCA</div>
+                        <div class="method-desc">Cek otomatis</div>
+                    </div>
+                </div>
+                <div class="method-item" onclick="selectMethod('mandiri', this)">
+                    <div class="method-icon">🏛️</div>
+                    <div class="method-info">
+                        <div class="method-name">Virtual Account Mandiri</div>
+                        <div class="method-desc">Cek otomatis</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="paymentDisplay" class="payment-detail-box">
+                <p id="payInstruction" style="margin-top:0;">Scan kode di bawah ini:</p>
+                
+                <div id="qrArea" style="display:none;">
+                    <canvas id="qrCanvas"></canvas>
+                    <p style="font-size:0.8rem; color:#555;">NMID: ID10200300405</p>
+                </div>
+
+                <div id="bankArea" style="display:none;">
+                    <div style="font-size:0.9rem;">Nomor Virtual Account:</div>
+                    <div id="vaNumber" class="bank-number">8800 1234 5678</div>
+                    <div class="copy-btn" onclick="copyText()">Salin Nomor</div>
+                </div>
+
+                <div style="margin-top:20px; font-size:0.8rem; color:#d32f2f; background:#ffebee; padding:10px; border-radius:8px;">
+                    ⚠️ Ini adalah simulasi. Tidak ada uang asli yang dipotong.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-pay-bar">
+        <div>
+            <div class="total-label">Total Pembayaran</div>
+            <div class="total-amount" id="totalPrice">Rp 0</div>
+        </div>
+        <button id="btnPay" class="btn-confirm" disabled onclick="askConfirmation()">Saya Sudah Bayar</button>
+    </div>
+
+    <div id="confirmModal" class="modal">
+        <div class="confirm-content">
+            <div class="confirm-title">Konfirmasi Pembayaran</div>
+            <p class="confirm-text">Apakah anda yakin sudah melakukan transfer sesuai nominal?</p>
+            <div class="confirm-actions">
+                <button onclick="closeConfirm()" class="btn-cancel">Cek Lagi</button>
+                <button onclick="processPayment()" class="btn-confirm" style="flex:1;">Ya, Sudah</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        // 1. Ambil Data Checkout
+        const checkoutData = JSON.parse(localStorage.getItem('checkout_data'));
+        if(!checkoutData) { window.location='index.html'; }
+
+        // 2. Render UI
+        document.getElementById('evtName').innerText = checkoutData.event.name;
+        document.getElementById('uName').innerText = checkoutData.user.name;
+        document.getElementById('uPhone').innerText = "WA: " + checkoutData.phone;
+        const price = checkoutData.event.price;
+        document.getElementById('totalPrice').innerText = 'Rp ' + new Intl.NumberFormat('id-ID').format(price);
+
+        // 3. Logic Pilih Metode
+        function selectMethod(type, el) {
+            document.querySelectorAll('.method-item').forEach(i => i.classList.remove('selected'));
+            el.classList.add('selected');
+            document.getElementById('btnPay').disabled = false;
+            document.getElementById('paymentDisplay').style.display = 'block';
+
+            const qrArea = document.getElementById('qrArea');
+            const bankArea = document.getElementById('bankArea');
+            const vaNum = document.getElementById('vaNumber');
+            
+            qrArea.style.display = 'none';
+            bankArea.style.display = 'none';
+
+            if(type === 'qris') {
+                document.getElementById('payInstruction').innerText = "Scan QRIS via E-Wallet:";
+                qrArea.style.display = 'block';
+                new QRious({ element: document.getElementById('qrCanvas'), value: 'EVT_PAY_'+Date.now(), size: 180 });
+            } else {
+                document.getElementById('payInstruction').innerText = "Transfer ke Virtual Account:";
+                bankArea.style.display = 'block';
+                vaNum.innerText = (type === 'bca' ? "80777 " : "88908 ") + checkoutData.phone;
+            }
+            setTimeout(() => window.scrollTo(0, document.body.scrollHeight), 100);
+        }
+
+        // 4. Modal Functions (Pengganti Confirm & Alert)
+        function askConfirmation() {
+            document.getElementById('confirmModal').style.display = 'flex';
+        }
+        function closeConfirm() {
+            document.getElementById('confirmModal').style.display = 'none';
+        }
+        
+        function showToast(msg, type='neutral') {
+            const div = document.createElement('div'); div.className = `toast ${type}`; div.innerText = msg;
+            document.getElementById('toast-container').appendChild(div);
+            setTimeout(()=>div.classList.add('show'),100);
+            setTimeout(()=>{div.classList.remove('show'); setTimeout(()=>div.remove(),300)}, 3000);
+        }
+        
+        function copyText() {
+            const num = document.getElementById('vaNumber').innerText;
+            navigator.clipboard.writeText(num);
+            showToast("Nomor disalin!", "success");
+        }
+
+        // 5. Proses Pembayaran ke Database
+        async function processPayment() {
+            closeConfirm();
+            
+            const btn = document.getElementById('btnPay');
+            btn.innerText = "Memverifikasi...";
+            btn.disabled = true;
+
+            // Simulasi Delay Server
+            setTimeout(async () => {
+                try {
+                    const API = '../backend/api.php';
+                    const res = await fetch(`${API}?action=register`, {
+                        method: 'POST',
+                        headers: {'Content-Type':'application/json'},
+                        body: JSON.stringify({
+                            user_id: checkoutData.user.id,
+                            event_id: checkoutData.event.id,
+                            phone: checkoutData.phone
+                        })
+                    });
+                    
+                    const d = await res.json();
+                    
+                    if(d.status === 'ok') {
+                        // SUKSES: Hapus data temp & Redirect ke HALAMAN SUKSES
+                        localStorage.removeItem('checkout_data');
+                        window.location = 'success.html'; 
+                    } else {
+                        showToast("Gagal: " + d.message, "error");
+                        btn.innerText = "Saya Sudah Bayar";
+                        btn.disabled = false;
+                    }
+                } catch(e) {
+                    showToast("Error koneksi server", "error");
+                    btn.innerText = "Saya Sudah Bayar";
+                    btn.disabled = false;
+                }
+            }, 2000); // Delay 2 detik agar terlihat "memproses"
+        }
+    </script>
+</body>
+</html>

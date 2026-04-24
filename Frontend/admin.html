@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head><title>Admin - EventRek2</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+    <div class="container">
+        <header>
+            <h2>Panel Admin EventRek2</h2>
+            <button onclick="location.href='index.html'" style="width: auto;">Lihat Halaman User</button>
+        </header>
+
+        <div class="card" style="background: #e9ecef;">
+            <h3>➕ Tambah Event Baru</h3>
+            <input id="name" placeholder="Nama Event">
+            <input id="loc" placeholder="Lokasi">
+            <input id="date" type="date">
+            <select id="paid"><option value="0">Gratis</option><option value="1">Berbayar</option></select>
+            <input id="price" type="number" placeholder="Harga (Jika bayar)">
+            <input id="desc" placeholder="Deskripsi Singkat">
+            <button onclick="addEvent()">Simpan Event</button>
+        </div>
+
+        <h3>Daftar Event Aktif</h3>
+        <div id="list"></div>
+    </div>
+
+    <script>
+        async function loadEvents() {
+            const res = await fetch('../backend/api.php?action=list');
+            const data = await res.json();
+            document.getElementById('list').innerHTML = data.map(ev => `
+                <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+                    <div><b>${ev.name}</b> (${ev.date})</div>
+                    <button onclick="delEvent(${ev.id})" class="danger" style="width:auto;">Hapus</button>
+                </div>
+            `).join('');
+        }
+
+        async function addEvent() {
+            const payload = {
+                name: document.getElementById('name').value,
+                location: document.getElementById('loc').value,
+                date: document.getElementById('date').value,
+                is_paid: document.getElementById('paid').value,
+                price: document.getElementById('price').value || 0,
+                desc: document.getElementById('desc').value
+            };
+            
+            await fetch('../backend/api.php?action=add_event', {
+                method: 'POST', body: JSON.stringify(payload)
+            });
+            alert("Event ditambahkan!");
+            loadEvents();
+            // Reset form (opsional)
+        }
+
+        async function delEvent(id) {
+            if(!confirm("Hapus event ini?")) return;
+            await fetch('../backend/api.php?action=delete_event', {
+                method: 'POST', body: JSON.stringify({id})
+            });
+            loadEvents();
+        }
+
+        loadEvents();
+    </script>
+</body>
+</html>
